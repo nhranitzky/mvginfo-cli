@@ -86,7 +86,7 @@ def test_stations_with_lines():
         patch("mvginfo.cli.find_station", return_value=_STATION),
         patch("mvginfo.cli.get_station_lines", return_value=[Line(label="U3", transport_type="UBAHN")]),
     ):
-        result = runner.invoke(app, ["stations", "Marienplatz", "--lines"])
+        result = runner.invoke(app, ["stations", "Marienplatz", "--with-lines"])
     assert result.exit_code == 0
 
 

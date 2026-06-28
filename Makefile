@@ -36,3 +36,11 @@ clean:
 
 run:
 	uv run mvginfo $(ARGS)
+
+commit:
+	git add -A
+	git commit -m "$(MSG)"
+
+push:
+	git push
+

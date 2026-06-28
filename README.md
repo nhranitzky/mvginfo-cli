@@ -42,7 +42,7 @@ uv run mvginfo --help
 ## Commands
 
 ```
-mvginfo stations QUERY [--lat LAT --lng LNG] [--lines] [--limit N] [--json]
+mvginfo stations QUERY [--lat LAT --lng LNG] [--with-lines] [--limit N] [--json]
 mvginfo departures STATION [--limit N] [--offset MIN] [--transport T,T] [--lines L,L] [--json]
 mvginfo connections --from STATION --to STATION [--limit N] [--transport T,T] [--json]
 mvginfo disruptions [--transport T,T] [--lines L,L] [--json]
@@ -60,7 +60,7 @@ mvginfo stations Marienplatz
 mvginfo stations --lat 48.137 --lng 11.575
 
 # Station search with line details
-mvginfo stations Marienplatz --lines --json
+mvginfo stations Marienplatz --with-lines --json
 
 # Real-time departures (with 5-minute walking offset)
 mvginfo departures Marienplatz --offset 5 --limit 10
@@ -111,10 +111,12 @@ Built on [async-mvg-api](https://github.com/Plutokekz/MVG-Api) — an unofficial
 
 ## Runtime dependencies
 
-- [`async-mvg-api`](https://github.com/Plutokekz/MVG-Api) — unofficial MVG API wrapper (Python ≥3.13)
-- `pydantic` — data models
-- `rich` — terminal formatting (bundled with `typer`)
-- `typer` — CLI framework
+| Library | Version | Purpose |
+|---------|---------|---------|
+| [`async-mvg-api`](https://github.com/Plutokekz/MVG-Api) | ≥0.3 | Unofficial MVG API wrapper — provides `SyncApi` with Pydantic-validated responses; requires Python ≥3.13,<3.14 |
+| [`typer`](https://typer.tiangolo.com/) | ≥0.12 | CLI framework — argument parsing, `--help` generation, exit codes |
+| [`pydantic`](https://docs.pydantic.dev/) | ≥2.7 | Data models for structured JSON output (`Station`, `Departure`, `Connection`, `Disruption`) |
+| [`rich`](https://rich.readthedocs.io/) | (bundled with typer) | Terminal formatting — tables, coloured output; no separate install needed |
 
 ## Development
 
