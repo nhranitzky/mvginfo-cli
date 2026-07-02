@@ -42,13 +42,18 @@ uv run mvginfo --help
 ## Commands
 
 ```
-mvginfo stations QUERY [--lat LAT --lng LNG] [--with-lines] [--limit N] [--json]
-mvginfo departures STATION [--limit N] [--offset MIN] [--transport T,T] [--lines L,L] [--json]
-mvginfo connections --from STATION --to STATION [--limit N] [--transport T,T] [--json]
-mvginfo disruptions [--transport T,T] [--lines L,L] [--json]
+mvginfo stations QUERY [--lat LAT --lng LNG] [--with-lines] [--limit N] [--output text|json]
+mvginfo departures STATION [--limit N] [--offset MIN] [--transport T,T] [--lines L,L] [--output text|json]
+mvginfo connections --from STATION --to STATION [--limit N] [--transport T,T] [--output text|json]
+mvginfo disruptions [--transport T,T] [--lines L,L] [--output text|json]
+mvginfo commands [--output text|json]
 ```
 
-All commands support `--json` for machine-readable output on stdout.
+All commands support `--output json` (short: `-o json`) for machine-readable output on stdout. If `--output` is
+omitted, the default is `text` in an interactive terminal and `json` otherwise (TTY detection).
+
+`stations`, `departures`, and `connections` return a JSON object `{"items": [...], "truncated": bool}` when
+`--limit` may have cut off further results. `disruptions` and `commands` return a plain JSON array.
 
 ## Examples
 
@@ -60,7 +65,7 @@ mvginfo stations Marienplatz
 mvginfo stations --lat 48.137 --lng 11.575
 
 # Station search with line details
-mvginfo stations Marienplatz --with-lines --json
+mvginfo stations Marienplatz --with-lines --output json
 
 # Real-time departures (with 5-minute walking offset)
 mvginfo departures Marienplatz --offset 5 --limit 10
@@ -69,10 +74,13 @@ mvginfo departures Marienplatz --offset 5 --limit 10
 mvginfo departures "Karlsplatz (Stachus)" --transport UBAHN,SBAHN --lines U4,U5
 
 # Journey planner
-mvginfo connections --from Marienplatz --to Ostbahnhof --json
+mvginfo connections --from Marienplatz --to Ostbahnhof --output json
 
 # Current disruptions for U-Bahn
 mvginfo disruptions --transport UBAHN
+
+# Machine-readable command discovery
+mvginfo commands --output json
 ```
 
 ## Transport types
@@ -84,8 +92,11 @@ mvginfo disruptions --transport UBAHN
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
-| 1 | Application error (station not found, API error) |
-| 2 | Invalid input (missing or conflicting arguments) |
+| 1 | Application error (`NOT_FOUND`, `API_ERROR`, `NETWORK_ERROR`) |
+| 2 | Invalid input (`MISSING_ARG`, `ARG_CONFLICT`, `INVALID_ARG`) |
+
+Structured JSON errors always include `error` (code) and `message`, and a `suggestion` where the agent can act
+on it, e.g. `{"error": "NETWORK_ERROR", "message": "...", "suggestion": "retry, or check network connectivity"}`.
 
 ## Project layout
 

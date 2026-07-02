@@ -1,6 +1,21 @@
 from __future__ import annotations
 
+from typing import Generic, TypeVar
+
 from pydantic import BaseModel
+
+T = TypeVar("T")
+
+
+class ListResult(BaseModel, Generic[T]):
+    items: list[T]
+    truncated: bool = False
+
+
+class CommandInfo(BaseModel):
+    name: str
+    description: str
+    options: list[str] = []
 
 
 class Line(BaseModel):

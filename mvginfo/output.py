@@ -8,7 +8,7 @@ from datetime import datetime
 from rich.console import Console
 from rich.table import Table
 
-from .models import Connection, Departure, Disruption, Station
+from .models import CommandInfo, Connection, Departure, Disruption, Station
 
 console = Console()
 err_console = Console(stderr=True)
@@ -56,9 +56,9 @@ def _print_header(line1: str, line2: str = "") -> None:
 # ── stations ──────────────────────────────────────────────────────────────────
 
 
-def render_stations(stations: list[Station], fmt: OutputFormat) -> None:
+def render_stations(stations: list[Station], fmt: OutputFormat, truncated: bool = False) -> None:
     if fmt == OutputFormat.json:
-        _dump_json([s.model_dump() for s in stations])
+        _dump_json({"items": [s.model_dump() for s in stations], "truncated": truncated})
         return
 
     table = Table(show_header=True, header_style="bold")
@@ -71,14 +71,18 @@ def render_stations(stations: list[Station], fmt: OutputFormat) -> None:
         lines_str = "  ".join(f"{TRANSPORT_ICONS.get(ln.transport_type, '')} {ln.label}" for ln in s.lines)
         table.add_row(s.name, s.place, s.id, f"{s.latitude:.5f}, {s.longitude:.5f}", lines_str)
     console.print(table)
+    if truncated:
+        console.print(f"  [dim]… showing first {len(stations)} results, more available[/dim]")
 
 
 # ── departures ────────────────────────────────────────────────────────────────
 
 
-def render_departures(station: Station, departures: list[Departure], offset: int, fmt: OutputFormat) -> None:
+def render_departures(
+    station: Station, departures: list[Departure], offset: int, fmt: OutputFormat, truncated: bool = False
+) -> None:
     if fmt == OutputFormat.json:
-        _dump_json([d.model_dump() for d in departures])
+        _dump_json({"items": [d.model_dump() for d in departures], "truncated": truncated})
         return
 
     now_str = datetime.now().strftime("%H:%M")
@@ -99,15 +103,20 @@ def render_departures(station: Station, departures: list[Departure], offset: int
         plat_str = f"  Platform {d.platform}" if d.platform is not None else ""
         console.print(f"  {icon}{d.line:<5}  {d.destination:<32} {status:<20}{rt_badge}{plat_str}")
 
+    if truncated:
+        console.print(f"\n  [dim]… showing first {len(departures)} results, more available[/dim]")
+
     console.print()
 
 
 # ── connections ───────────────────────────────────────────────────────────────
 
 
-def render_connections(origin: str, destination: str, connections: list[Connection], fmt: OutputFormat) -> None:
+def render_connections(
+    origin: str, destination: str, connections: list[Connection], fmt: OutputFormat, truncated: bool = False
+) -> None:
     if fmt == OutputFormat.json:
-        _dump_json([c.model_dump() for c in connections])
+        _dump_json({"items": [c.model_dump() for c in connections], "truncated": truncated})
         return
 
     now_str = datetime.now().strftime("%H:%M")
@@ -130,6 +139,9 @@ def render_connections(origin: str, destination: str, connections: list[Connecti
                 f"{leg.destination:<28}  Dir: {leg.direction}{plat_str}"
             )
         console.print(f"  └{'─' * 55}")
+
+    if truncated:
+        console.print(f"\n  [dim]… showing first {len(connections)} results, more available[/dim]")
 
     console.print()
 
@@ -164,6 +176,21 @@ def render_disruptions(disruptions: list[Disruption], fmt: OutputFormat) -> None
         if d.description and d.description != d.title:
             console.print(f"     {d.description[:400]}")
 
+    console.print()
+
+
+# ── commands ──────────────────────────────────────────────────────────────────
+
+
+def render_commands(commands: list[CommandInfo], fmt: OutputFormat) -> None:
+    if fmt == OutputFormat.json:
+        _dump_json([c.model_dump() for c in commands])
+        return
+
+    for c in commands:
+        console.print(f"\n  [bold]{c.name}[/bold]  –  {c.description}")
+        for opt in c.options:
+            console.print(f"     {opt}")
     console.print()
 
 

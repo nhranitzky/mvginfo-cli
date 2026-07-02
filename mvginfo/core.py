@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 import re
 
+import httpx
 from mvg_api.v3.syncapi import SyncApi
 
 from .models import Connection, ConnectionLeg, Departure, Disruption, Line, Station
@@ -18,13 +19,30 @@ VALID_TRANSPORT_TYPES = {
     "SEV",
 }
 
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
 
 class ClientError(Exception):
     pass
 
 
+class NetworkError(ClientError):
+    pass
+
+
 def _api() -> SyncApi:
     return SyncApi()
+
+
+def _wrap(exc: Exception) -> ClientError:
+    if isinstance(exc, httpx.TransportError):
+        return NetworkError(str(exc))
+    return ClientError(str(exc))
+
+
+def validate_freetext(value: str, field: str) -> None:
+    if _CONTROL_CHAR_RE.search(value):
+        raise ValueError(f"{field} contains invalid control characters.")
 
 
 # ── stations ──────────────────────────────────────────────────────────────────
@@ -45,7 +63,7 @@ def find_station(query: str) -> Station | None:
             id=loc.globalId or "", name=loc.name, place=loc.place, latitude=loc.latitude, longitude=loc.longitude
         )
     except Exception as exc:
-        raise ClientError(str(exc)) from exc
+        raise _wrap(exc) from exc
 
 
 def find_nearby(lat: float, lng: float) -> list[Station]:
@@ -56,7 +74,7 @@ def find_nearby(lat: float, lng: float) -> list[Station]:
             for s in result
         ]
     except Exception as exc:
-        raise ClientError(str(exc)) from exc
+        raise _wrap(exc) from exc
 
 
 def get_station_lines(station_id: str) -> list[Line]:
@@ -76,15 +94,17 @@ def get_departures(
     offset: int = 0,
     transport_types: list[str] | None = None,
 ) -> list[Departure]:
+    """Returns up to `limit + 1` departures; callers slice to `limit` and treat a
+    length above `limit` as a truncation signal."""
     try:
         result = _api().get_departures(
             station_id,
-            limit=limit,
+            limit=limit + 1,
             offset_minutes=offset or None,
             transport_types=transport_types,
         )
     except Exception as exc:
-        raise ClientError(str(exc)) from exc
+        raise _wrap(exc) from exc
     return [
         Departure(
             line=d.label,
@@ -124,12 +144,14 @@ def get_connections(
     limit: int = 6,
     transport_types: list[str] | None = None,
 ) -> list[Connection]:
+    """Returns up to `limit + 1` connections; callers slice to `limit` and treat a
+    length above `limit` as a truncation signal."""
     routing_dt = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     tt_str = ",".join(transport_types) if transport_types else None
     try:
         result = _api().get_connections(origin_id, dest_id, routing_dt, transport_types=tt_str)
     except Exception as exc:
-        raise ClientError(str(exc)) from exc
+        raise _wrap(exc) from exc
 
     connections: list[Connection] = []
     for conn in result:
@@ -162,7 +184,7 @@ def get_connections(
         except Exception:
             pass
         connections.append(Connection(duration=duration, transfers=max(0, len(legs) - 1), legs=legs))
-        if len(connections) >= limit:
+        if len(connections) > limit:
             break
     return connections
 
@@ -186,7 +208,7 @@ def get_disruptions(
     try:
         result = _api().get_messages()
     except Exception as exc:
-        raise ClientError(str(exc)) from exc
+        raise _wrap(exc) from exc
 
     wanted_tt = {t.upper() for t in transport_types} if transport_types else None
 
